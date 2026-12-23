@@ -1,26 +1,166 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ── Design tokens ─────────────────────────────────────────── */
+@theme {
+  --color-cream: #fce9dc;
+  --color-paper: #fff8f3;
+  --color-ink: #143d29;
+  --color-brand: #1c7e4d;
+  --color-brand-dark: #12482d;
+  --color-brand-light: #2f9160;
+  --color-brand-pale: #58a87e;
+  --color-brand-text: #155f3a;
+  --color-line: #efc3a6;
+  --color-field: #8fae9c;
+  --color-clay: #b9805c;
+  --color-danger: #a1321f;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Collapses the header nav and the two-pane admin view. */
+  --breakpoint-tablet: 56rem;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --animate-grow: grow 0.9s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  --animate-draw: draw 1.6s ease-out backwards;
+  --animate-sway: sway 8s ease-in-out infinite;
+  --animate-settle: settle 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-unveil: unveil 1.4s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  --animate-reveal: reveal 0.35s ease-out;
+  --animate-fade-in: fade-in 1s ease-out backwards;
+
+  @keyframes grow {
+    from {
+      transform: scale(0) rotate(-24deg);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 101;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(2.6deg);
+    }
+  }
+  @keyframes settle {
+    from {
+      transform: scale(1.18);
+    }
+    to {
+      transform: none;
+    }
+  }
+  /* Wipes an element in from the bottom up. */
+  @keyframes unveil {
+    from {
+      clip-path: inset(100% 0 0 0);
+      opacity: 0;
+    }
+    to {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Fonts come from next/font variables set on <html>. */
+@theme inline {
+  --font-arabic: var(--font-markazi), "Noto Naskh Arabic", serif;
+  --font-latin: var(--font-fraunces), Georgia, serif;
+}
+
+/* ── Base ──────────────────────────────────────────────────── */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-arabic);
+    font-size: 23px;
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+
+  :where(a, button, input, textarea, summary):focus-visible {
+    outline: 3px solid var(--color-brand-dark);
+    outline-offset: 3px;
+  }
+
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* ── Animation helpers ─────────────────────────────────────── */
+@layer components {
+  /* An SVG stroke that draws itself in (pair with pathLength="100"). */
+  .stem-draw {
+    stroke-dasharray: 100 102;
+    animation: var(--animate-draw);
+  }
+
+  /* Latin numerals and English labels use the soft serif. */
+  .latin {
+    font-family: var(--font-latin);
+    font-variation-settings: "SOFT" 100;
+  }
+}
+
+/*
+ * Ties an animation to the element scrolling into view, where supported.
+ * Unlayered on purpose, so it wins over the animate-* utilities.
+ */
+@supports (animation-timeline: view()) {
+  .on-scroll {
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: view();
+    animation-range: entry 40% cover 38%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
