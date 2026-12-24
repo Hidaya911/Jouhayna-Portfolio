@@ -55,6 +55,8 @@ export type BookingRequest = {
   status: RequestStatus;
   contacted: boolean;
   receivedAt: string;
+  /** The day the request arrived, "YYYY-MM-DD" in the clinic time zone, for filtering. */
+  receivedDate: string;
   /** Confirmed appointment, set once accepted. */
   slot?: string;
   /** The appointment as date and time input values, to prefill a change. */

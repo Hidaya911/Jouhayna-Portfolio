@@ -11,34 +11,39 @@ export async function clientAddress(): Promise<string> {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
 }
 
+function keyFor(scope: string, identifier: string) {
+  // Hashed so no raw addresses are stored.
+  return `${scope}:${createHash("sha256").update(identifier).digest("hex")}`;
+}
+
 /**
  * Fixed-window limiter stored in MongoDB, so it holds across server instances.
- * Keys are hashed so no raw addresses are stored. Returns false once `limit` is exceeded.
+ * One atomic round trip: starts a new window when the old one has expired.
+ * Returns false once `limit` is exceeded.
  */
 export async function hit(scope: string, identifier: string, limit: number, windowSeconds: number): Promise<boolean> {
   const { rateLimits } = await collections();
-  indexReady ??= rateLimits.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
-  await indexReady;
+  // Expired windows are removed by a TTL index; created once, without waiting for it.
+  indexReady ??= rateLimits.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }).catch(() => (indexReady = undefined));
 
-  const key = `${scope}:${createHash("sha256").update(identifier).digest("hex")}`;
   const now = new Date();
-
-  const current = await rateLimits.findOneAndUpdate(
-    { _id: key, expires_at: { $gt: now } },
-    { $inc: { count: 1 } },
-    { returnDocument: "after" },
+  const live = { $gt: ["$expires_at", now] };
+  const doc = await rateLimits.findOneAndUpdate(
+    { _id: keyFor(scope, identifier) },
+    [
+      {
+        $set: {
+          count: { $cond: [live, { $add: ["$count", 1] }, 1] },
+          expires_at: { $cond: [live, "$expires_at", new Date(now.getTime() + windowSeconds * 1000)] },
+        },
+      },
+    ],
+    { upsert: true, returnDocument: "after" },
   );
-  if (current) return current.count <= limit;
-
-  await rateLimits.updateOne(
-    { _id: key },
-    { $set: { count: 1, expires_at: new Date(now.getTime() + windowSeconds * 1000) } },
-    { upsert: true },
-  );
-  return true;
+  return (doc?.count ?? 1) <= limit;
 }
 
 export async function reset(scope: string, identifier: string): Promise<void> {
   const { rateLimits } = await collections();
-  await rateLimits.deleteOne({ _id: `${scope}:${createHash("sha256").update(identifier).digest("hex")}` });
+  await rateLimits.deleteOne({ _id: keyFor(scope, identifier) });
 }

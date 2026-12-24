@@ -25,8 +25,12 @@ export async function changePassword(current: unknown, next: unknown): Promise<A
   const parsed = newPasswordSchema.safeParse(next);
   if (!parsed.success || parsed.data === current) return { ok: false, error: "invalid" };
 
-  if (!(await hit("password", await clientAddress(), 8, 15 * 60))) return { ok: false, error: "too-many" };
-  if (!(await checkPassword(current))) return { ok: false, error: "wrong-current" };
+  const [allowed, valid] = await Promise.all([
+    hit("password", await clientAddress(), 8, 15 * 60),
+    checkPassword(current),
+  ]);
+  if (!allowed) return { ok: false, error: "too-many" };
+  if (!valid) return { ok: false, error: "wrong-current" };
 
   await savePassword(parsed.data);
   // Other devices are signed out by the change; keep this one signed in.

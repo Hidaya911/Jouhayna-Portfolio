@@ -1,40 +1,46 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { cn } from "@/lib/cn";
-import type { BookingRequest } from "@/lib/types";
+import type { RequestPage } from "@/lib/requests";
 import { RequestDetail } from "./RequestDetail";
 import { RequestList } from "./RequestList";
 import { useRequests } from "./useRequests";
 
-export function RequestsDashboard({ initialRequests }: { initialRequests: BookingRequest[] }) {
-  const state = useRequests(initialRequests);
+export function RequestsDashboard({ initialPage }: { initialPage: RequestPage }) {
+  const state = useRequests(initialPage);
   const { selected, showDetail } = state;
-  const router = useRouter();
 
   // New bookings arrive while the page is open: fetch the list again when the admin returns to the tab.
+  const reload = useRef(state.reload);
   useEffect(() => {
-    const onVisible = () => document.visibilityState === "visible" && router.refresh();
+    reload.current = state.reload;
+  });
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && reload.current();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [router]);
+  }, []);
 
   return (
     <Container as="main" wide className="flex items-start gap-8 pt-[34px] pb-[70px]">
       {/* Below the tablet breakpoint only one pane shows at a time. */}
       <RequestList
-        requests={state.visible}
+        requests={state.requests}
+        counts={state.counts}
         selectedId={selected?.id ?? null}
-        filter={state.filter}
-        query={state.query}
-        countFor={state.countFor}
-        onFilter={state.setFilter}
-        onQuery={state.setQuery}
-        onSelect={(id) => {
-          state.select(id);
+        filters={state.filters}
+        filtersActive={state.filtersActive}
+        loading={state.loading}
+        error={state.listError}
+        hasMore={state.hasMore}
+        onFilters={state.changeFilters}
+        onLoadMore={state.loadMore}
+        onRetry={state.reload}
+        onSelect={(request) => {
+          state.select(request);
           if (window.matchMedia("(max-width: 56rem)").matches) window.scrollTo(0, 0);
         }}
         className={cn(showDetail && "max-tablet:hidden")}

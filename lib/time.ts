@@ -61,3 +61,9 @@ export function formatSlot(date: Date): string {
 export function formatDay(date: Date): string {
   return date.toLocaleDateString(LOCALE, { timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "long" });
 }
+
+/** A "YYYY-MM-DD" day shifted by whole days. */
+export function addDays(day: string, days: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}

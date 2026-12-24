@@ -1,17 +1,7 @@
 import "server-only";
-import { ObjectId, type Document } from "mongodb";
+import { ObjectId } from "mongodb";
 import { ADMIN_ID } from "@/lib/auth/session";
-import { GENDER_OPTIONS, labelOf, MARITAL_STATUS_OPTIONS } from "@/lib/data/intake";
-import { formatDay, formatSlot, toClinicInputs } from "@/lib/time";
-import type { BookingRequest } from "@/lib/types";
-import {
-  collections,
-  type BookingRequestDoc,
-  type ClientDoc,
-  type IntakeFormDoc,
-  type PackageDoc,
-  type SessionDoc,
-} from "./db";
+import { collections } from "./db";
 import type { BookingInput } from "./validation";
 
 export class UnknownPackageError extends Error {}
@@ -75,81 +65,7 @@ export async function createBooking(input: BookingInput): Promise<void> {
   );
 }
 
-/* Reading requests for the admin */
-
-type JoinedRequest = BookingRequestDoc & {
-  client: ClientDoc;
-  intake?: IntakeFormDoc;
-  pack?: PackageDoc;
-  firstSession?: SessionDoc;
-};
-
-function joinPipeline(match: Document): Document[] {
-  return [
-    { $match: match },
-    { $sort: { created_at: -1 } },
-    { $lookup: { from: "clients", localField: "client_id", foreignField: "_id", as: "client" } },
-    { $unwind: "$client" },
-    { $lookup: { from: "intake_forms", localField: "_id", foreignField: "booking_request_id", as: "intake" } },
-    { $lookup: { from: "packages", localField: "package_id", foreignField: "_id", as: "pack" } },
-    {
-      $lookup: {
-        from: "sessions",
-        let: { id: "$_id" },
-        pipeline: [{ $match: { $expr: { $eq: ["$booking_request_id", "$$id"] }, session_number: 1 } }],
-        as: "firstSession",
-      },
-    },
-    { $set: { intake: { $first: "$intake" }, pack: { $first: "$pack" }, firstSession: { $first: "$firstSession" } } },
-  ];
-}
-
-const yesNo = (value: boolean | undefined, details?: string | null) =>
-  value ? (details ? `نعم: ${details}` : "نعم") : "لا";
-
-function toView(doc: JoinedRequest): BookingRequest {
-  const { client, intake, pack, firstSession } = doc;
-  const accepted = doc.status === "accepted" && firstSession;
-  return {
-    id: doc._id.toHexString(),
-    name: client.full_name,
-    status: doc.status,
-    contacted: doc.contacted_at !== null,
-    receivedAt: formatDay(doc.created_at),
-    slot: accepted ? formatSlot(firstSession.starts_at) : undefined,
-    slotInputs: accepted ? toClinicInputs(firstSession.starts_at) : undefined,
-    packageTitle: pack?.name_ar ?? `باقة ${doc.package_id}`,
-    priceAed: doc.price_aed,
-    priceUsd: doc.price_usd,
-    preferredTime: doc.preferred_time,
-    phone: client.phone,
-    gender: labelOf(GENDER_OPTIONS, client.gender),
-    age: intake ? String(intake.age) : "",
-    maritalStatus: intake ? labelOf(MARITAL_STATUS_OPTIONS, intake.marital_status) : "",
-    occupation: intake?.occupation ?? "",
-    reason: intake?.reason ?? "",
-    symptoms: intake?.symptoms ?? "",
-    previousCounseling: yesNo(intake?.had_counselling),
-    diagnosis: yesNo(intake?.has_diagnosis, intake?.diagnosis_details),
-    medication: yesNo(intake?.takes_medication, intake?.medication_names),
-    chronicCondition: yesNo(intake?.has_chronic_condition, intake?.chronic_details),
-    note: doc.client_note || "لا توجد",
-  };
-}
-
-export async function listRequests(): Promise<BookingRequest[]> {
-  const { bookingRequests } = await collections();
-  const docs = await bookingRequests.aggregate<JoinedRequest>(joinPipeline({})).toArray();
-  return docs.map(toView);
-}
-
-export async function getRequest(id: ObjectId): Promise<BookingRequest | null> {
-  const { bookingRequests } = await collections();
-  const [doc] = await bookingRequests.aggregate<JoinedRequest>(joinPipeline({ _id: id })).toArray();
-  return doc ? toView(doc) : null;
-}
-
-/* Admin decisions. Each returns false when the request no longer exists. */
+/* Admin decisions (reading the list is in request-list.ts). Each returns false when the request no longer exists. */
 
 export async function markContacted(id: ObjectId): Promise<boolean> {
   const { bookingRequests } = await collections();

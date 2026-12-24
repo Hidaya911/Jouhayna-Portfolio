@@ -62,3 +62,22 @@ export const slotSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z.string().regex(/^\d{2}:\d{2}$/),
 });
+
+const day = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
+
+/** The admin list filters, as sent by the browser. */
+export const requestFiltersSchema = z.object({
+  status: z.enum(["all", "new", "accepted", "rejected"]),
+  basis: z.enum(["session", "received"]),
+  from: day,
+  to: day,
+  query: z.string().trim().max(100),
+});
+
+export const cursorSchema = z
+  .string()
+  .regex(/^\d{1,15}\.[0-9a-f]{24}$/)
+  .nullable();
+
+/** Up to this many requests at once, to reload what is already shown after a change. */
+export const listLimitSchema = z.number().int().min(1).max(300);

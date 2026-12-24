@@ -1,6 +1,6 @@
 import "server-only";
-import { MongoClient, type ObjectId } from "mongodb";
-import { env } from "./env";
+import type { ObjectId } from "mongodb";
+import { getClient } from "./mongo";
 
 /* Document shapes, matching the $jsonSchema validators in the database. */
 
@@ -85,22 +85,6 @@ export type RateLimitDoc = {
   count: number;
   expires_at: Date;
 };
-
-/* One client per server process; reused across hot reloads in development. */
-
-const globalForMongo = globalThis as typeof globalThis & { _mongoClient?: Promise<MongoClient> };
-
-function getClient(): Promise<MongoClient> {
-  globalForMongo._mongoClient ??= new MongoClient(env.mongodbUri, {
-    serverSelectionTimeoutMS: 10_000,
-  })
-    .connect()
-    .catch((error) => {
-      globalForMongo._mongoClient = undefined;
-      throw error;
-    });
-  return globalForMongo._mongoClient;
-}
 
 export async function collections() {
   const client = await getClient();

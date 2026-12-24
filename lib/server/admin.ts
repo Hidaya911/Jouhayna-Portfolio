@@ -1,5 +1,5 @@
 import "server-only";
-import { ADMIN_ID } from "@/lib/auth/session";
+import { ADMIN_ID, forgetAdminRecord } from "@/lib/auth/session";
 import { collections } from "./db";
 import { getDummyHash, hashPassword, verifyPassword } from "./password";
 
@@ -21,6 +21,7 @@ export async function checkPassword(password: string): Promise<boolean> {
 export async function saveProfile(name: string, email: string): Promise<void> {
   const { admin } = await collections();
   await admin.updateOne({ _id: ADMIN_ID }, { $set: { full_name: name, email } });
+  forgetAdminRecord();
 }
 
 /** Stores the new password and invalidates every session issued before now. */
@@ -30,4 +31,5 @@ export async function savePassword(password: string): Promise<void> {
   // Whole seconds, to compare with the token's `iat`; the new session is signed right after.
   const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
   await admin.updateOne({ _id: ADMIN_ID }, { $set: { password_hash, password_changed_at: changedAt } });
+  forgetAdminRecord();
 }
