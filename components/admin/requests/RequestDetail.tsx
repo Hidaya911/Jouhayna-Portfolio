@@ -1,10 +1,10 @@
-import { SocialIcon } from "@/components/icons/social";
 import { StatusLeaf } from "@/components/icons/leaves";
-import { Button, buttonClass } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { describeStatus } from "@/lib/requests";
 import type { BookingRequest } from "@/lib/types";
 import { AcceptPanel, DeletePanel } from "./panels";
 import type { Panel } from "./useRequests";
+import { WhatsAppButton } from "./WhatsAppButton";
 
 type RequestDetailProps = {
   request: BookingRequest;
@@ -34,7 +34,6 @@ export function RequestDetail({
   busy,
   error,
 }: RequestDetailProps) {
-  const whatsapp = `https://wa.me/${request.phone.replace(/\D/g, "")}`;
 
   const facts = [
     { label: "الباقة", value: request.packageTitle },
@@ -67,16 +66,12 @@ export function RequestDetail({
       </div>
 
       <div className="mt-[26px] flex flex-wrap items-center gap-3 border-b-[1.5px] border-line pb-7">
-        <a
-          href={whatsapp}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => !request.contacted && onContact()}
-          className={buttonClass("primary", "min-h-[54px] px-[22px] text-[23px]")}
-        >
-          <SocialIcon kind="whatsapp" color="#ffffff" className="size-6 flex-none" />
-          {request.contacted ? "مراسلة مجددًا" : "تواصل عبر واتساب"}
-        </a>
+        <WhatsAppButton
+          requestId={request.id}
+          phone={request.phone}
+          contacted={request.contacted}
+          onOpened={onContact}
+        />
         <Button
           variant="outline"
           aria-expanded={panel === "accept"}

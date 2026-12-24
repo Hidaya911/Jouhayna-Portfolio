@@ -48,13 +48,22 @@ export function toClinicInputs(date: Date): { date: string; time: string } {
   return { date: `${p.year}-${pad(p.month)}-${pad(p.day)}`, time: `${pad(p.hour)}:${pad(p.minute)}` };
 }
 
-/** "الخميس 24 ديسمبر، 5:00 م" */
-export function formatSlot(date: Date): string {
-  const day = date
+/** "الخميس 24 ديسمبر" */
+export function formatWeekday(date: Date): string {
+  return date
     .toLocaleDateString(LOCALE, { timeZone: CLINIC_TIME_ZONE, weekday: "long", day: "numeric", month: "long" })
     .replace("،", "");
+}
+
+/** "5:00 م" */
+export function formatTime(date: Date): string {
   const { hour, minute } = zonedParts(date);
-  return `${day}، ${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "ص" : "م"}`;
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "ص" : "م"}`;
+}
+
+/** "الخميس 24 ديسمبر، 5:00 م" */
+export function formatSlot(date: Date): string {
+  return `${formatWeekday(date)}، ${formatTime(date)}`;
 }
 
 /** "22 ديسمبر" */
